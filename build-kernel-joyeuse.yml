@@ -1,0 +1,96 @@
+name: Build kernel joyeuse
+
+on:
+  workflow_dispatch:
+    inputs:
+      repo:
+        description: "URL source kernel"
+        required: true
+        default: "https://github.com/AzyrRuthless/kernel_xiaomi_sm6250"
+      branch:
+        description: "Branch atau tag"
+        required: true
+        default: "16"
+      defconfig:
+        description: "Defconfig"
+        required: true
+        default: "vendor/xiaomi/miatoll_defconfig"
+
+jobs:
+  build:
+    runs-on: ubuntu-24.04
+    steps:
+      - name: Pasang toolchain
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y bc bison flex libssl-dev libelf-dev cpio zip lz4 python3 \
+            clang-14 lld-14 llvm-14 gcc-aarch64-linux-gnu gcc-arm-linux-gnueabi
+
+      - name: Ambil source
+        env:
+          REPO: ${{ inputs.repo }}
+          BRANCH: ${{ inputs.branch }}
+        run: git clone --depth=1 --recurse-submodules --shallow-submodules -b "$BRANCH" "$REPO" kernel
+
+      - name: Compile
+        working-directory: kernel
+        env:
+          DEFCONFIG: ${{ inputs.defconfig }}
+        run: |
+          export PATH=/usr/lib/llvm-14/bin:$PATH
+          export ARCH=arm64 SUBARCH=arm64
+          M=(O=out CC=clang LD=ld.lld AR=llvm-ar NM=llvm-nm OBJCOPY=llvm-objcopy
+             OBJDUMP=llvm-objdump STRIP=llvm-strip CLANG_TRIPLE=aarch64-linux-gnu-
+             CROSS_COMPILE=aarch64-linux-gnu- CROSS_COMPILE_ARM32=arm-linux-gnueabi-
+             CROSS_COMPILE_COMPAT=arm-linux-gnueabi-)
+
+          echo "Versi kernel: $(make -s kernelversion)" | tee -a "$GITHUB_STEP_SUMMARY"
+          make "${M[@]}" HOSTCC="gcc -fcommon" "$DEFCONFIG"
+
+          # Opsi tambahan untuk kompatibilitas Android 17
+          ./scripts/config --file out/.config -e TRACE_GPU_MEM -e TMPFS_XATTR
+          make "${M[@]}" HOSTCC="gcc -fcommon" olddefconfig
+
+          make -j"$(nproc)" "${M[@]}" HOSTCC="gcc -fcommon" KCFLAGS="-Wno-error"
+
+      - name: Kemas AnyKernel3
+        run: |
+          git clone --depth=1 https://github.com/osm0sis/AnyKernel3 ak3
+          rm -rf ak3/.git ak3/.github ak3/README.md
+
+          BOOT=kernel/out/arch/arm64/boot
+          if [ -f "$BOOT/Image.gz-dtb" ]; then
+            cp "$BOOT/Image.gz-dtb" ak3/
+          else
+            cp "$BOOT/Image.gz" ak3/
+          fi
+
+          cat > ak3/anykernel.sh <<'EOF'
+          properties() { '
+          kernel.string=Kernel custom joyeuse
+          do.devicecheck=1
+          do.modules=0
+          do.systemless=1
+          do.cleanup=1
+          do.cleanuponabort=0
+          device.name1=joyeuse
+          device.name2=miatoll
+          '; }
+
+          BLOCK=/dev/block/bootdevice/by-name/boot;
+          IS_SLOT_DEVICE=0;
+          RAMDISK_COMPRESSION=auto;
+          PATCH_VBMETA_FLAG=auto;
+
+          . tools/ak3-core.sh;
+
+          split_boot;
+          flash_boot;
+          EOF
+
+      # File artifact yang diunduh sudah berupa zip siap flash
+      - name: Upload hasil
+        uses: actions/upload-artifact@v4
+        with:
+          name: kernel-joyeuse-${{ github.run_number }}
+          path: ak3/
