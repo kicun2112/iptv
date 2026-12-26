@@ -1,0 +1,64 @@
+name: Build Kernel joyeuse
+on:
+  workflow_dispatch:
+    inputs:
+      repo:
+        description: "URL source kernel"
+        default: "https://github.com/LineageOS/android_kernel_xiaomi_sm6250"
+      branch:
+        description: "Nama branch"
+        required: true
+      defconfig:
+        description: "Defconfig (boleh lebih dari satu, pisah spasi)"
+        required: true
+
+jobs:
+  build:
+    runs-on: ubuntu-22.04
+    steps:
+      - name: Pasang dependensi
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y bc bison flex libssl-dev libelf-dev cpio zip python3
+
+      - name: Ambil source dan toolchain
+        run: |
+          git clone --depth=1 --recursive -b "${{ inputs.branch }}" "${{ inputs.repo }}" kernel
+          git clone --depth=1 https://github.com/kdrag0n/proton-clang clang
+
+      - name: Daftar defconfig
+        run: cd kernel/arch/arm64/configs && find . -type f | sort
+
+      - name: Compile
+        run: |
+          export PATH="$GITHUB_WORKSPACE/clang/bin:$PATH"
+          cd kernel
+          ARGS="O=out ARCH=arm64 CC=clang CLANG_TRIPLE=aarch64-linux-gnu- CROSS_COMPILE=aarch64-linux-gnu- CROSS_COMPILE_ARM32=arm-linux-gnueabi-"
+          make $ARGS ${{ inputs.defconfig }}
+          make $ARGS -j$(nproc)
+
+      - name: Bungkus dengan AnyKernel3
+        run: |
+          git clone --depth=1 https://github.com/osm0sis/AnyKernel3 ak3
+          rm -rf ak3/.git
+          B=kernel/out/arch/arm64/boot
+          if [ -f $B/Image.gz-dtb ]; then cp $B/Image.gz-dtb ak3/; else cp $B/Image.gz ak3/; fi
+          [ -f $B/dtbo.img ] && cp $B/dtbo.img ak3/ || true
+          cat > ak3/anykernel.sh <<'EOF'
+          properties() { '
+          kernel.string=Kernel joyeuse
+          do.devicecheck=1
+          device.name1=joyeuse
+          device.name2=miatoll
+          '; }
+          BLOCK=/dev/block/bootdevice/by-name/boot;
+          IS_SLOT_DEVICE=0;
+          . tools/ak3-core.sh;
+          dump_boot;
+          write_boot;
+          EOF
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: kernel-joyeuse
+          path: ak3/*
