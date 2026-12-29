@@ -18,7 +18,13 @@ https://k227.jk-cdn.com/watch/live.m3u8?video=kbs_n_sports_720&sid=yzigKxFjbNA6V
 
 #https://k227.jk-cdn.com/watch/live.m3u8?video=spotv_720&sid=cjvnTydbx5z2zpP5hRiWtEhm7jKpPv7uqNsPBf1l&secret=8ba029e457af18dacc3abb50705ff11a&time=1796961447
 
-
+#EXTINF:-1 tvg-id="112" tvg-logo="https://visiondarigroup.maling.pl/cover2.php?url=aHR0cHM6Ly93d3cudmlzaW9ucGx1cy5pZC9pbWFnZXMvcmVwb3NpdG9yeS82NjAvODY2NjYwLVNOQVBTSE9ULW0uanBn&status=JADWAL&v=36" group-title="JADWAL V+",⏳ [Upcoming] Women's Korean V-League 2026/27 • GS Caltex vs HK Pink Spiders (17:00 WIB • 29/12/2026)
+#KODIPROP:inputstream.adaptive.manifest_type=mpd
+#KODIPROP:inputstream.adaptive.license_type=com.widevine.alpha
+#KODIPROP:inputstream.adaptive.license_key=https://abajamu.shop/l3v2/drm/no_112
+#EXTVLCOPT:http-user-agent=Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36
+#EXTVLCOPT:http-referrer=https://visionplus.id/
+https://d2tjypxxy769fn.cloudfront.net/out/v1/89a6e4261cd7470f83e5869e90440cff/index.mpd
 
 &lt;=================== SOUTH KOREA =============================&gt;
 
